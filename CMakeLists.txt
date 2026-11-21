@@ -1,8 +1,12 @@
 cmake_minimum_required(VERSION 3.15)
+
+SET(CMAKE_CXX_STANDARD 20)
+SET(CMAKE_CXX_STANDARD_REQUIRED ON)
+
 project(Calc LANGUAGES CXX)
 
-add_executable(calc calculator.cpp)
-target_compile_features(calc PRIVATE cxx_std_20)
-target_compile_options(calc PRIVATE -Wall -Wextra -Wconversion -Wsign-conversion
-                                    -fsanitize=address,undefined -g)
-target_link_options(calc PRIVATE -fsanitize=address,undefined)
+
+
+add_subdirectory(src)
+add_subdirectory(app)
+add_subdirectory(tests)

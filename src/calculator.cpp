@@ -9,6 +9,7 @@
 #include <charconv>
 #include <string_view>
 #include <optional>
+#include "calculator.h"
 class Expression{
 public:
     Expression(){
@@ -232,29 +233,12 @@ std::vector<std::string_view> tokenize(const std::string_view in){
     return out;
 }
 
+double run_process(std::string_view input){
+    std::vector<std::string_view> tokens= tokenize(input);
+    const Expression* exp = make_tree(tokens);
+    double result = exp->get_res();
 
+    delete exp;
+    return result;
 
-int main(){
-
-    std::string input {" 2+"};
-    std::istringstream ss{input};
-    std::string str{};
-    std::getline(ss, str);
-    try{
-
-        std::vector<std::string_view> tokens= tokenize(input);
-        const Expression* exp = make_tree(tokens);
-
-        std::cout<<exp->get_res()<<std::endl;
-
-        delete exp;
-    }
-    catch(const std::exception& e){
-        std::cerr<<"ERROR:"<< e.what();
-        return 1;
-
-    }
-
-
-    return 0;
 }

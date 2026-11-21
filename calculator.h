@@ -1,8 +1,0 @@
-//
-// Created by shiot on 11/11/2026.
-//
-
-#ifndef CSVPARSER_CALCULATOR_H
-#define CSVPARSER_CALCULATOR_H
-
-#endif //CSVPARSER_CALCULATOR_H

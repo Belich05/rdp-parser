@@ -76,6 +76,10 @@ TEST(Calc, MissingOperand){
         EXPECT_THROW(run_process(c.expression), std::runtime_error);
     }
 }
+TEST(Calc, Repro) {
+    EXPECT_THROW(run_process("2*+3"), std::runtime_error);
+}
+
 TEST(Calc, MissingOperator) {
     const Case throwCases[]{
             {"2 3"},
@@ -90,6 +94,7 @@ TEST(Calc, MissingOperator) {
     }
 
 }
+
     TEST(Calc, UnbalancedParens){
     const Case throwCases[]{
             {"2)"},

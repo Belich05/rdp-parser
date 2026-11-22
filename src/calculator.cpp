@@ -149,7 +149,7 @@ Expression* multiplication(std::vector<std::string_view> &tokens, size_t &i){
         }
         catch(std::exception &e){
             delete left;
-            throw e;
+            throw;
 
         }
     }
@@ -237,7 +237,7 @@ double run_process(std::string_view input){
     std::vector<std::string_view> tokens= tokenize(input);
     const Expression* exp = make_tree(tokens);
     double result = exp->get_res();
-
+    std::cout<<"size: "<<sizeof(Operation);
     delete exp;
     return result;
 

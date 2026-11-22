@@ -6,6 +6,7 @@ SET(CMAKE_CXX_STANDARD_REQUIRED ON)
 project(Calc LANGUAGES CXX)
 
 
+enable_testing()
 
 add_subdirectory(src)
 add_subdirectory(app)

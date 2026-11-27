@@ -10,6 +10,53 @@
 #include <string_view>
 #include <optional>
 #include "calculator.h"
+#include <memory>
+#include <cmath>
+#include <array>
+#include "Operations.h"
+
+namespace{
+    double substr(double a, double b)      { return a - b; }
+    double add(double a, double b)      { return a + b; }
+    double divide(double a, double b)      { return a / b; }
+    double multiply(double a, double b)      { return a * b; }
+    double power(double a, double b)        { return std::pow(a,b); }
+
+    using BinOp = double (*)(double, double);
+    struct OpInfo{
+
+        char symbol;
+        BinOp apply;
+        int level;
+    };
+    const std::array<OpInfo, 5> op = {
+            OpInfo{'+', add, 0},
+            OpInfo{'*', multiply, 0},
+            OpInfo{'-', substr, 1},
+            OpInfo{'/', divide, 1},
+            OpInfo{'^', power, 2}
+    };
+
+    inline const OpInfo* findOperatorIfExists(char v){
+        for (const auto& item :op){
+            if(item.symbol ==v){
+                return &item;
+            }
+        }
+
+        return nullptr;
+    }
+    double doOperation(double a, const OpInfo* operation, double b){
+        return operation->apply(a,b);
+    }
+    double getOperationLevel(const OpInfo* operation){
+        return operation->level;
+
+    }
+};
+
+
+
 class Expression{
 public:
     Expression(){
@@ -37,154 +84,133 @@ public:
 
 };
 class Operation: public Expression {
-    const Expression *left_expr;
-    char opr;
-    const Expression *right_expr;
+    const std::unique_ptr<Expression> left_expr;
+    const OpInfo* opr;
+    const std::unique_ptr<Expression> right_expr;
 public:
-    Operation(const Expression *l_e, char o, const Expression *r_op) :
-            left_expr(l_e), opr{o}, right_expr(r_op) {
+    Operation(std::unique_ptr<Expression>l_e, const OpInfo& opr, std::unique_ptr<Expression> r_op) :
+            left_expr(std::move(l_e)), opr{&opr}, right_expr(std::move(r_op)) {
 
     }
 
     ~Operation() {
-        delete left_expr;
-        delete right_expr;
-        std::cout << "deleted operation " << opr << std::endl;
+        std::cout << "deleted operation " << opr->symbol << std::endl;
     }
 
     Operation &operator=(const Operation &op) = delete;
 
     Operation(Operation &op) = delete;
 
-    enum class OperationCases : char {
-        add = '+',
-        multiply = '*',
-        substr = '-',
-        division = '/'
-
-    };
 
     double get_res() const override {
-        OperationCases oper_type{opr};
-        switch (oper_type) {
-            case (OperationCases::add): {
-                return left_expr->get_res() + right_expr->get_res();
-            }
-            case (OperationCases::multiply): {
-                return left_expr->get_res() * right_expr->get_res();
-            }
-            case (OperationCases::substr): {
-                return left_expr->get_res() - right_expr->get_res();
-            }
-            case (OperationCases::division): {
-                return left_expr->get_res() / right_expr->get_res();
-            }
-            default: {
+        if(!opr)
+            throw std::runtime_error("non-existnt operand!");
 
-                throw std::invalid_argument("non existent operand!");
-            }
+        auto op_result = doOperation(left_expr->get_res(), opr, right_expr->get_res());
 
-
-        };
+        return op_result;
 
     };
 
-    static bool is_operator(char token) {
-        switch (static_cast<Operation::OperationCases>(token)) {
-            case (OperationCases::add):
-            case (OperationCases::multiply):
-            case (OperationCases::substr):
-            case (OperationCases::division):
-
-                return true;
-            default:
-                return false;
-
-        }
-    }
 };
-Expression* product(std::vector<std::string_view> &tokens, size_t &i);
 
-Expression* create_num(std::vector<std::string_view> &tokens, size_t &i){
-    Expression* exp{nullptr};
+
+std::unique_ptr<Expression> additive(std::vector<std::string_view> &tokens, size_t &i);
+
+
+std::unique_ptr<Expression> create_num(std::vector<std::string_view> &tokens, size_t &i){
+    std::unique_ptr<Expression> exp{};
     if(i<tokens.size() && std::isdigit(tokens[i][0])){
         double val =0;
         auto  [_,er] = std::from_chars(tokens[i].data(), tokens[i].data()+tokens[i].size(), val);
         if(er==std::errc()){
             i++;
-            exp = new Number{val};
+            exp = std::make_unique<Number>(val);
             return exp;
         }
         else{
-            delete exp;
             throw std::runtime_error("number is failed to create!");
         }
     }
     else if(i<tokens.size() && tokens[i][0]=='('){
         i++;
-        exp = product(tokens, i);
+        exp = additive(tokens, i);
         if(i<tokens.size() && tokens[i][0] == ')'){
             i++;
             return exp;
         }
-        else{delete exp; throw std::runtime_error("brace isnt closed!");}
+        else{throw std::runtime_error("brace isnt closed!");}
 
         return exp;
     }
-    else{delete exp;
+    else{
         throw std::runtime_error("number expected is not digit!");
 
     }
     return nullptr;
 }
-Expression* multiplication(std::vector<std::string_view> &tokens, size_t &i){
-    Expression* left = create_num(tokens, i);
-    if (i<tokens.size() && tokens[i][0] == '*'){
-        i++;
-        Expression* right{};
-        try{
-            right = multiplication(tokens, i);
-            Expression *exp = new Operation{left, '*', right};
-            return exp;
-        }
-        catch(std::exception &e){
-            delete left;
-            throw;
+std::unique_ptr<Expression> power(std::vector<std::string_view> &tokens, size_t &i){
+    std::unique_ptr<Expression> left = create_num(tokens, i);
 
-        }
+    if (i<tokens.size() ){
+        const OpInfo* sign = findOperatorIfExists(tokens[i][0]);
+
+        if(sign!=nullptr && getOperationLevel(sign) == 2){
+            i++;
+            std::unique_ptr<Expression> right{};
+            right = power(tokens, i);
+            std::unique_ptr<Expression> exp = std::make_unique<Operation>(std::move(left), *sign, std::move(right));
+            return exp;
     }
-    return left;
-}
-Expression* product(std::vector<std::string_view> &tokens, size_t &i) {
-    Expression* left = multiplication(tokens, i);
-
-    if (i<tokens.size() && tokens[i][0] == '+') {
-        i++;
-        Expression* right{};
-        try{
-            right = product(tokens, i);
-            Expression *exp = new Operation{left, '+', right};
-            return exp;
-
-        }
-        catch(std::exception&){
-            delete left;
-            throw;
-        }
 
     }
     return left;
 
 }
 
-Expression* make_tree(std::vector<std::string_view>& tokens){
+
+std::unique_ptr<Expression> multiplicative(std::vector<std::string_view> &tokens, size_t &i){
+    std::unique_ptr<Expression> left = power(tokens, i);
+    while( i<tokens.size() ){
+        const OpInfo* sign = findOperatorIfExists(tokens[i][0]);
+
+        if(!sign || getOperationLevel(sign) !=1) {
+            break;
+        }
+        i++;
+
+        std::unique_ptr<Expression> right{};
+        right = power(tokens, i);
+        left = std::make_unique<Operation>(std::move(left), *sign, std::move(right));
+
+
+    }
+    return left;
+}
+std::unique_ptr<Expression> additive(std::vector<std::string_view> &tokens, size_t &i) {
+    std::unique_ptr<Expression> left = multiplicative(tokens, i);
+
+    while (i<tokens.size() ) {
+        const OpInfo* sign = findOperatorIfExists(tokens[i][0]);
+        if(!sign || getOperationLevel(sign)!=0){
+            break;
+        };
+        i++;
+        std::unique_ptr<Expression> right{};
+        right = multiplicative(tokens, i);
+        left = std::make_unique<Operation>(std::move(left), *sign, std::move(right));
+    }
+    return left;
+
+}
+
+std::unique_ptr<Expression> make_tree(std::vector<std::string_view>& tokens){
         size_t i=0;
-        Expression* left=nullptr;
+        std::unique_ptr<Expression> left=nullptr;
         if(tokens.size()>0 && !tokens.empty()){
 
-            left = product(tokens, i);
+            left = additive(tokens, i);
             if(i <tokens.size()){
-                delete left;
                 throw std::runtime_error("wrong symbol input!");
             }
         }
@@ -205,7 +231,7 @@ std::vector<std::string_view> tokenize(const std::string_view in){
         if(in[start] ==' '){start++; continue;}
 
 
-        else if(in[start]=='(' || in[start] == ')' ||Operation::is_operator(in[start])){
+        else if(in[start]=='(' || in[start] == ')' || findOperatorIfExists(in[start])){
             out.push_back(in.substr(start, 1));
             start++;
             continue;
@@ -235,10 +261,9 @@ std::vector<std::string_view> tokenize(const std::string_view in){
 
 double run_process(std::string_view input){
     std::vector<std::string_view> tokens= tokenize(input);
-    const Expression* exp = make_tree(tokens);
+    const std::unique_ptr<Expression> exp = make_tree(tokens);
     double result = exp->get_res();
-    std::cout<<"size: "<<sizeof(Operation);
-    delete exp;
+
     return result;
 
 }

@@ -1,7 +1,6 @@
-# rdp-calculator
+# rdp-parser
 
-A small command-line calculator in C++20, written from scratch:
-a tokenizer, a recursive descent parser, an expression tree and tests.
+A small command-line Recursive-Descent Parser calculator in C++20, written from scratch:
 
 ## Example
 
@@ -20,8 +19,6 @@ Start of  session. Enter what you want to calculate:
 q
 exiting...
 ```
-
-It also works with piped input: `echo "2+3*4" | ./calculator_app`
 
 ## Features
 
@@ -42,7 +39,7 @@ It also works with piped input: `echo "2+3*4" | ./calculator_app`
 
 ## Build and run
 
-Requirements: CMake 3.15+, a C++20 compiler (tested with GCC 15 on Linux / WSL).
+Requirements: CMake 3.15+, a C++20 compiler (tested with GCC 15 on Linux).
 
 ```
 cmake -S . -B build
@@ -60,7 +57,7 @@ Tests use GoogleTest (downloaded by CMake `FetchContent`).
 The library is built with `-Wall -Wextra -Wconversion -Wsign-conversion`
 and with AddressSanitizer + UndefinedBehaviorSanitizer, so the tests run under them too.
 
-## Not supported yet
+## In progress
 
 - variables and functions (`x = 3`, `sqrt`)
 - scientific notation (`1e3`)

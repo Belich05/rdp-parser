@@ -21,24 +21,37 @@ namespace{
     double divide(double a, double b)      { return a / b; }
     double multiply(double a, double b)      { return a * b; }
     double power(double a, double b)        { return std::pow(a,b); }
+    double term(double a, double b)         { return std::fmod(a, b);}
+    double unaryMinus(double a){return 0-a;}
 
     using BinOp = double (*)(double, double);
-    struct OpInfo{
+    using UnOp = double (*)(double);
+    struct BinOpInfo{
 
         char symbol;
         BinOp apply;
         int level;
     };
-    const std::array<OpInfo, 5> op = {
-            OpInfo{'+', add, 0},
-            OpInfo{'*', multiply, 0},
-            OpInfo{'-', substr, 1},
-            OpInfo{'/', divide, 1},
-            OpInfo{'^', power, 2}
+    struct UnOpInfo{
+        char symbol;
+        UnOp apply;
+        int level;
+
+    };
+    const std::array<BinOpInfo, 6> bin_op_list = {
+            BinOpInfo{'+', add, 0},
+            BinOpInfo{'-', substr, 0},
+            BinOpInfo{'*', multiply, 1},
+            BinOpInfo{'/', divide, 1},
+            BinOpInfo{'%', term, 1},
+            BinOpInfo{'^', power, 2}};
+    const std::array<UnOpInfo, 1> uop_list = {
+            UnOpInfo{'-', unaryMinus, 0}
     };
 
-    inline const OpInfo* findOperatorIfExists(char v){
-        for (const auto& item :op){
+
+    inline const UnOpInfo* findUnOperatorIfExists(char v){
+        for (const auto& item :uop_list){
             if(item.symbol ==v){
                 return &item;
             }
@@ -46,13 +59,32 @@ namespace{
 
         return nullptr;
     }
-    double doOperation(double a, const OpInfo* operation, double b){
+
+    inline const BinOpInfo* findBinOperatorIfExists(char v){
+        for (const auto& item :bin_op_list){
+            if(item.symbol ==v){
+                return &item;
+            }
+        }
+
+        return nullptr;
+    }
+    double doBinaryOperation(double a, const BinOpInfo* operation, double b){
         return operation->apply(a,b);
     }
-    double getOperationLevel(const OpInfo* operation){
+    double doUnaryOperation(double a, const UnOpInfo* operation){
+        return operation->apply(a);
+    }
+
+    double getOperationLevel(const BinOpInfo* operation){
         return operation->level;
 
     }
+    double getUnaryOperationLevel(const UnOpInfo* operation){
+        return operation->level;
+
+    }
+
 };
 
 
@@ -62,7 +94,7 @@ public:
     Expression(){
     };
     virtual double get_res()const =0;
-    virtual ~Expression(){};
+    virtual ~Expression()=default;
 
 public:
 
@@ -75,26 +107,36 @@ public:
     }
     Number(const double& v): m_val{v}{
     }
-    virtual ~Number(){
-        std::cout<< "deleted Number "<< m_val<<std::endl;
-    }
     double get_res()const override{
         return m_val;
     }
 
 };
-class Operation: public Expression {
-    const std::unique_ptr<Expression> left_expr;
-    const OpInfo* opr;
-    const std::unique_ptr<Expression> right_expr;
+class UnaryOperation: public Expression {
+    const std::unique_ptr<Expression> expr;
+    const UnOpInfo* opr;
 public:
-    Operation(std::unique_ptr<Expression>l_e, const OpInfo& opr, std::unique_ptr<Expression> r_op) :
-            left_expr(std::move(l_e)), opr{&opr}, right_expr(std::move(r_op)) {
+    UnaryOperation(std::unique_ptr<Expression> e, const UnOpInfo& o):expr{std::move(e)}, opr{&o}{
 
     }
 
-    ~Operation() {
-        std::cout << "deleted operation " << opr->symbol << std::endl;
+
+    double get_res()const override{
+        auto op_result = doUnaryOperation(expr->get_res(),opr);
+
+        return op_result;
+    }
+
+};
+
+class Operation: public Expression {
+    const std::unique_ptr<Expression> left_expr;
+    const BinOpInfo* opr;
+    const std::unique_ptr<Expression> right_expr;
+public:
+    Operation(std::unique_ptr<Expression>l_e, const BinOpInfo& opr, std::unique_ptr<Expression> r_op) :
+            left_expr(std::move(l_e)), opr{&opr}, right_expr(std::move(r_op)) {
+
     }
 
     Operation &operator=(const Operation &op) = delete;
@@ -103,10 +145,8 @@ public:
 
 
     double get_res() const override {
-        if(!opr)
-            throw std::runtime_error("non-existnt operand!");
 
-        auto op_result = doOperation(left_expr->get_res(), opr, right_expr->get_res());
+        auto op_result = doBinaryOperation(left_expr->get_res(), opr, right_expr->get_res());
 
         return op_result;
 
@@ -149,16 +189,17 @@ std::unique_ptr<Expression> create_num(std::vector<std::string_view> &tokens, si
     }
     return nullptr;
 }
+std::unique_ptr<Expression> unary(std::vector<std::string_view> &tokens, size_t &i);
 std::unique_ptr<Expression> power(std::vector<std::string_view> &tokens, size_t &i){
     std::unique_ptr<Expression> left = create_num(tokens, i);
-
+    
     if (i<tokens.size() ){
-        const OpInfo* sign = findOperatorIfExists(tokens[i][0]);
-
+        const BinOpInfo* sign = findBinOperatorIfExists(tokens[i][0]);
+        
         if(sign!=nullptr && getOperationLevel(sign) == 2){
             i++;
             std::unique_ptr<Expression> right{};
-            right = power(tokens, i);
+            right = unary(tokens, i);
             std::unique_ptr<Expression> exp = std::make_unique<Operation>(std::move(left), *sign, std::move(right));
             return exp;
     }
@@ -167,12 +208,31 @@ std::unique_ptr<Expression> power(std::vector<std::string_view> &tokens, size_t 
     return left;
 
 }
+std::unique_ptr<Expression> unary(std::vector<std::string_view> &tokens, size_t &i){
+
+    if (i<tokens.size() ){
+        const UnOpInfo* sign = findUnOperatorIfExists(tokens[i][0]);
+
+        if(sign!=nullptr &&  getUnaryOperationLevel(sign) == 0){
+            i++;
+            std::unique_ptr<Expression> right{};
+            right = unary(tokens, i);
+            std::unique_ptr<Expression> exp = std::make_unique<UnaryOperation>(std::move(right), *sign);
+            return exp;
+        }
+
+    }
+    std::unique_ptr<Expression> left = power(tokens, i);
+
+    return left;
+
+}
 
 
 std::unique_ptr<Expression> multiplicative(std::vector<std::string_view> &tokens, size_t &i){
-    std::unique_ptr<Expression> left = power(tokens, i);
+    std::unique_ptr<Expression> left = unary(tokens, i);
     while( i<tokens.size() ){
-        const OpInfo* sign = findOperatorIfExists(tokens[i][0]);
+        const BinOpInfo* sign = findBinOperatorIfExists(tokens[i][0]);
 
         if(!sign || getOperationLevel(sign) !=1) {
             break;
@@ -180,7 +240,7 @@ std::unique_ptr<Expression> multiplicative(std::vector<std::string_view> &tokens
         i++;
 
         std::unique_ptr<Expression> right{};
-        right = power(tokens, i);
+        right = unary(tokens, i);
         left = std::make_unique<Operation>(std::move(left), *sign, std::move(right));
 
 
@@ -191,7 +251,7 @@ std::unique_ptr<Expression> additive(std::vector<std::string_view> &tokens, size
     std::unique_ptr<Expression> left = multiplicative(tokens, i);
 
     while (i<tokens.size() ) {
-        const OpInfo* sign = findOperatorIfExists(tokens[i][0]);
+        const BinOpInfo* sign = findBinOperatorIfExists(tokens[i][0]);
         if(!sign || getOperationLevel(sign)!=0){
             break;
         };
@@ -231,7 +291,7 @@ std::vector<std::string_view> tokenize(const std::string_view in){
         if(in[start] ==' '){start++; continue;}
 
 
-        else if(in[start]=='(' || in[start] == ')' || findOperatorIfExists(in[start])){
+        else if(in[start]=='(' || in[start] == ')' || findBinOperatorIfExists(in[start])){
             out.push_back(in.substr(start, 1));
             start++;
             continue;

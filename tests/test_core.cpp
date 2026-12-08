@@ -27,8 +27,6 @@ TEST(Calc, ChainSameOperator){
     const Case cases[]{
             {"2*3*4*5", 120.0},
             {"2+3+4+5", 14.0}
-
-
     };
     for(const auto c : cases){
         SCOPED_TRACE(c.expression);

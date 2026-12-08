@@ -145,7 +145,7 @@ TEST(Calc, OutOfScopeNum){
     }
 }
 
-TEST(Calc, DISABLED_UnknownOperand){
+TEST(Calc, UnknownOperand){
     const Case throwCases[]{
             {"2*a"},
             {"a+2"},

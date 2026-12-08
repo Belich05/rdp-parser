@@ -169,7 +169,7 @@ std::unique_ptr<Expression> create_num(std::vector<std::string_view> &tokens, si
             return exp;
         }
         else{
-            throw std::runtime_error("number is failed to create!");
+            throw TokenError("number is failed to create!", i);
         }
     }
     else if(i<tokens.size() && tokens[i][0]=='('){
@@ -179,12 +179,12 @@ std::unique_ptr<Expression> create_num(std::vector<std::string_view> &tokens, si
             i++;
             return exp;
         }
-        else{throw std::runtime_error("brace isnt closed!");}
+        else{throw TokenError("brace isnt closed!", i);}
 
         return exp;
     }
     else{
-        throw std::runtime_error("number expected is not digit!");
+        throw TokenError("number expected is not digit!", i);
 
     }
     return nullptr;
@@ -267,16 +267,16 @@ std::unique_ptr<Expression> additive(std::vector<std::string_view> &tokens, size
 std::unique_ptr<Expression> make_tree(std::vector<std::string_view>& tokens){
         size_t i=0;
         std::unique_ptr<Expression> left=nullptr;
-        if(tokens.size()>0 && !tokens.empty()){
+        if(!tokens.empty()){
 
             left = additive(tokens, i);
             if(i <tokens.size()){
-                throw std::runtime_error("wrong symbol input!");
+                throw TokenError("wrong symbol input!", i);
             }
         }
         else{
 
-            throw std::runtime_error("empty input!");
+            throw TokenError("empty input!", i);
         }
 
         return left;
@@ -313,6 +313,9 @@ std::vector<std::string_view> tokenize(const std::string_view in){
             out.push_back(in.substr(start, word_end-start));
             start= word_end;
         }
+        else{
+            throw ParseError(std::string("wrong input"), start);
+        }
 
     }
 
@@ -321,9 +324,16 @@ std::vector<std::string_view> tokenize(const std::string_view in){
 
 double run_process(std::string_view input){
     std::vector<std::string_view> tokens= tokenize(input);
-    const std::unique_ptr<Expression> exp = make_tree(tokens);
-    double result = exp->get_res();
+    try{
+        const std::unique_ptr<Expression> exp = make_tree(tokens);
+        return exp->get_res();
+    }
+    catch(const TokenError& e){
+        std::size_t pos = e.index() < tokens.size()
+                          ? tokens[e.index()].data() - input.data(): input.size();
+        throw ParseError(e.what(), pos);
 
-    return result;
+    }
+
 
 }
